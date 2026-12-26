@@ -25,8 +25,10 @@ License) 1.1 license." It names Andriy Rysin (2007 - 2017) as author of the
 package and dict_uk as its basis. The two files themselves carry no licence
 header.
 
-The dict_uk project publishes its own data and other builds of the dictionary
-under other licences. Nothing in this repository was taken from there: the only
+The dict_uk project says the same of this build: "Поширюється за умов ліцензії
+MPL (Mozilla Public License) 1.1" (distr/hunspell/README.md). Its main README
+puts its own dictionary data under CC BY-NC-SA 4.0 and its software under GPL 3.0,
+and notes that the derived projects in distr/ have their own licences. Nothing in this repository was taken from there: the only
 source is the copy that LibreOffice distributes, under the licence stated with
 it.
 

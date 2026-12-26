@@ -79,7 +79,8 @@ The first load compiles it in about 3.5 s; loading it from the cache after that 
 first check 4 ms and a short sentence after that 0.2 ms. An unknown word takes 3 to 4 ms the first
 time, for the suggestions, and nothing after that: they are remembered.
 
-To release: set `version` in `Cargo.toml` and push a tag `plugin-v` + that version.
+To release: set `version` in `Cargo.toml`, then push a tag `plugin-v` + that version or publish a
+release with that tag on GitHub. The release workflow adds the files.
 
 ## Known differences from hunspell
 
