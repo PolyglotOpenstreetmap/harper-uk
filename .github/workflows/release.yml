@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Publish harper-uk.wasm and its checksum as a release when a tag like plugin-v0.1.0 is pushed.
+# Run by hand it is a dry run: the files are kept as a workflow artifact, nothing is published.
+
+name: Release
+
+on:
+  push:
+    tags: ['plugin-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: plugin
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Does the tag match Cargo.toml?
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          test "$GITHUB_REF_NAME" = "plugin-v$version" ||
+            { echo "tag $GITHUB_REF_NAME, but Cargo.toml says $version"; exit 1; }
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: plugin
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+
+      - name: Install wasm-opt
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binaryen
+
+      - name: Build
+        run: just release-files
+
+      # What is tested is the file that is published.
+      - name: Test the optimized module through the host
+        run: cargo test --release --test plugin_host -- --nocapture --test-threads=1
+        env:
+          HARPER_UK_WASM: dist/harper-uk.wasm
+
+      # The module contains data under these licences, so they go with it.
+      - name: Add the licences
+        run: cp ../NOTICE ../LICENSE-* dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: harper-uk
+          path: plugin/dist/*
+
+      - name: Publish
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo 'Ukrainian for Harper: a spell check and a set of grammar rules in one file, `harper-uk.wasm`.'
+            echo 'It needs a Harper build with the language plugin host; the README says where to get one.'
+            echo
+            echo '```sh'
+            echo 'harper-cli plugin install harper-uk.wasm'
+            echo '```'
+            echo
+            echo "sha256: \`$(cut -d' ' -f1 dist/harper-uk.wasm.sha256)\`"
+          } > notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "harper-uk.wasm ${GITHUB_REF_NAME#plugin-v}" --notes-file notes.md dist/*

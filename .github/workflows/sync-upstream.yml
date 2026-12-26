@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Watch the Ukrainian dictionary in LibreOffice/dictionaries and open a pull request whenever
+# rebuilding the data would change them. After the workflow of the same name in sk-spell/harper-sk.
+#
+# Needs "Allow GitHub Actions to create and approve pull requests" in the settings of the
+# repository (Actions, General).
+
+name: Sync the dictionary
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'    # every Monday
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the source and rebuild
+        run: |
+          make fetch
+          make build
+
+      # The header names the source revision, which changes with every commit there. Only a
+      # change in the data themselves is worth a pull request.
+      - name: Did the data change?
+        id: diff
+        run: |
+          if git diff --quiet -I 'Source revision: ' -- data/; then
+            echo "The data are unchanged."
+          else
+            echo "changed=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.diff.outputs.changed
+
+      # The other workflows do not run on a pull request this bot opens until someone
+      # approves them, so the rebuild checks itself.
+      - name: Check the rebuilt data
+        if: steps.diff.outputs.changed
+        run: |
+          set -o pipefail
+          sudo apt-get update
+          sudo apt-get install -y hunspell
+          { make test && make precision && make coverage; } 2>&1 | tee checks.txt
+          (cd plugin && cargo test --lib)
+
+      - name: Open a pull request
+        if: steps.diff.outputs.changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          REV=$(git -C upstream/dictionaries log -1 --format='%h (%ad)' --date=short -- uk_UA/uk_UA.aff uk_UA/uk_UA.dic)
+          BRANCH="sync/dictionary-$(git -C upstream/dictionaries log -1 --format=%h -- uk_UA/uk_UA.aff uk_UA/uk_UA.dic)"
+
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add data/
+          git commit -m "Rebuild data from LibreOffice/dictionaries ${REV}"
+          git push -f -u origin "$BRANCH"
+
+          {
+            echo "\`LibreOffice/dictionaries\` moved to \`${REV}\`, and regenerating the data"
+            echo "gives a different result. The diff is generated: review it, do not edit it. A"
+            echo "wrong word is for dict_uk to fix, a wrong translation is a bug in \`scripts/\`."
+            echo
+            echo '```'
+            grep -E 'hunspell|OK|FAIL|^Ran' checks.txt || true
+            echo '```'
+          } > body.md
+          if [ -n "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            echo "A pull request for this revision is open already."
+          else
+            gh pr create --title "Rebuild data from LibreOffice/dictionaries ${REV}" --body-file body.md
+          fi

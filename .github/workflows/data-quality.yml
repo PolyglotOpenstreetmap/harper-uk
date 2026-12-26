@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Hold the generated data and the spell check of the plugin against hunspell itself, the
+# reference implementation of the source dictionary.
+#
+#   precision  nothing we generate may be a word hunspell rejects        (limit 0.1 %)
+#   coverage   in running text, words hunspell accepts and we reject     (limit 0.1 %)
+#              and words hunspell rejects and we accept                  (limit 0.2 %)
+#
+# The frequency list is only a yardstick here.
+
+name: Data quality
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'data/**'
+      - 'scripts/**'
+      - 'plugin/src/spell/**'
+      - 'Makefile'
+      - '.github/workflows/data-quality.yml'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: plugin
+
+      - name: Install hunspell
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y hunspell
+
+      # The revision the data were built from, so that a change there does not fail an
+      # unrelated pull request. The weekly rebuild is what looks at the newest one.
+      - name: Fetch the dictionary
+        run: |
+          make fetch
+          rev=$(sed -n 's/^# Source revision: \([0-9a-f]*\).*/\1/p' data/dictionary.dict)
+          git -C upstream/dictionaries checkout --detach "$rev"
+
+      - name: Unit tests of the scripts
+        run: make test
+
+      - name: Are the committed data what the scripts make?
+        run: |
+          make build
+          git diff --exit-code --stat -- data/
+
+      - name: Precision — do we invent words?
+        run: make precision
+
+      - name: Coverage — do we judge words as hunspell does?
+        run: make coverage

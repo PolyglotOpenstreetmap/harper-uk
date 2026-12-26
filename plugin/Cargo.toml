@@ -1,0 +1,49 @@
+[package]
+name = "harper-uk"
+version = "0.1.0"
+edition = "2024"
+description = "Ukrainian language plugin for Harper, built as a WebAssembly module."
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "harper_uk"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Pinned to a revision of the feature/language-plugins branch of Dronakurl/harper, which holds the
+# plugin API (Dronakurl/harper#14) and the harper-core this plugin is built against.
+harper-core = { git = "https://github.com/Dronakurl/harper", rev = "a0f9061dc46dec99b07d40f3bf76183ca695e1d1", default-features = false, features = ["concurrent", "language-bits"] }
+harper-plugin-api = { git = "https://github.com/Dronakurl/harper", rev = "a0f9061dc46dec99b07d40f3bf76183ca695e1d1", features = ["core"] }
+fst = "0.4.7"
+serde_json = "1.0.150"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# Needed on wasm32-unknown-unknown, where there is no operating system to ask for randomness.
+getrandom02 = { package = "getrandom", version = "0.2", features = ["custom"] }
+getrandom03 = { package = "getrandom", version = "0.3" }
+
+[build-dependencies]
+fst = "0.4.7"
+serde_json = "1.0.150"
+
+[dev-dependencies]
+harper-plugin-host = { git = "https://github.com/Dronakurl/harper", rev = "a0f9061dc46dec99b07d40f3bf76183ca695e1d1" }
+
+[profile.release]
+opt-level = 3
+panic = "abort"
+lto = "fat"
+codegen-units = 1
+
+# The build script expands three and a half million word forms.
+[profile.release.build-override]
+opt-level = 3
+
+[profile.dev.build-override]
+opt-level = 3
+
+[profile.test]
+opt-level = 3
+
+[workspace]

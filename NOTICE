@@ -1,0 +1,76 @@
+harper-uk — Ukrainian for Harper
+================================
+
+This repository combines three licences, file by file.
+
+
+Dictionary data — Mozilla Public License 1.1
+--------------------------------------------
+
+    data/dictionary.dict, data/annotations.json
+
+These files are GENERATED from the Ukrainian hunspell dictionary in
+LibreOffice/dictionaries <https://github.com/LibreOffice/dictionaries>, folder
+uk_UA, files uk_UA.aff and uk_UA.dic, version 6.7.5. They are in "Source Code"
+form for the purposes of the licence. scripts/build_data.py documents every
+change: the entries are written in Harper's word list format, three entries that
+are no words and the flags without an affix class are left out, and the affix
+rules are written as JSON. Full text: LICENSE-MPL-1.1
+
+    Copyright (C) 2007 - 2017 Andriy Rysin and the contributors of the dict_uk
+    project (VESUM), <https://github.com/brown-uk/dict_uk>
+
+The README of that folder: "This dictionary is licensed under MPL (Mozilla Public
+License) 1.1 license." It names Andriy Rysin (2007 - 2017) as author of the
+package and dict_uk as its basis. The two files themselves carry no licence
+header.
+
+The dict_uk project publishes its own data and other builds of the dictionary
+under other licences. Nothing in this repository was taken from there: the only
+source is the copy that LibreOffice distributes, under the licence stated with
+it.
+
+The dictionary is the work of that project. This repository translates it into
+files the plugin can read. The project has not reviewed or endorsed the result.
+
+
+Frequency classes — Creative Commons Attribution-ShareAlike 4.0
+---------------------------------------------------------------
+
+    data/frequency/classes.tsv
+
+This file assigns word forms one of three frequency classes, used to put common
+words first among spelling suggestions. The classes are derived from the
+Ukrainian OpenSubtitles frequency list of hermitdave/FrequencyWords
+<https://github.com/hermitdave/FrequencyWords> (content/2018/uk/uk_full.txt),
+whose content is licensed under CC BY-SA 4.0
+<https://creativecommons.org/licenses/by-sa/4.0/>. The counts were reduced to
+rank classes and only forms in the dictionary were kept. See
+data/frequency/README.md. Full text: LICENSE-CC-BY-SA-4.0
+
+
+Code — Apache License 2.0
+-------------------------
+
+    scripts/, Makefile, plugin/, .github/, docs/
+
+Full text: LICENSE-APACHE-2.0
+
+Parts of it come from other projects under the same licence:
+
+  - sk-spell/harper-sk <https://github.com/sk-spell/harper-sk>, copyright 2026
+    Branislav Klocok: scripts/expand.py, and the structure and part of the code
+    of the other scripts, the Makefile, the workflows and the plugin. Changed
+    for Ukrainian.
+  - Dronakurl/harper-german <https://github.com/Dronakurl/harper-german>:
+    plugin/src/wasm_support.rs (by way of harper-sk).
+
+
+The built module
+----------------
+
+harper-uk.wasm contains the dictionary data and the frequency classes, so every
+copy of it, and every package that carries it, contains material under all three
+licences. Pass this notice and the licence texts on with it. The releases have
+them next to the module. The source code of the dictionary data, as the MPL
+means it, is the folder data/ of this repository.

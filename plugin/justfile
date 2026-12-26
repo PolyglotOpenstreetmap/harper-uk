@@ -1,0 +1,45 @@
+default:
+  @just --list
+
+wasm := "target/wasm32-unknown-unknown/release/harper_uk.wasm"
+
+# Format all Rust code.
+format:
+  cargo fmt --all
+
+# What CI checks first.
+check:
+  cargo fmt --all -- --check
+  cargo clippy --all-targets -- -D warnings
+
+# The native tests (spell check, grammar rules, language detection).
+test:
+  cargo test --lib
+
+# Build the plugin. Needs the wasm32-unknown-unknown target.
+build-wasm:
+  cargo build --release --target wasm32-unknown-unknown
+  @ls -l {{wasm}}
+
+# Load the built module through harper-plugin-host and lint with it.
+test-plugin: build-wasm
+  cargo test --release --test plugin_host -- --nocapture --test-threads=1
+
+# Show what the plugin finds in a text file, without building the module.
+lint-text FILE:
+  cargo run --release --example lint_text -- {{FILE}}
+
+# Produce dist/harper-uk.wasm and its checksum.
+release-files: build-wasm
+  #!/usr/bin/env bash
+  set -euo pipefail
+  mkdir -p dist
+  if command -v wasm-opt >/dev/null; then
+    wasm-opt -Oz --enable-bulk-memory --enable-sign-ext --enable-nontrapping-float-to-int \
+      -o dist/harper-uk.wasm {{wasm}}
+  else
+    echo "wasm-opt not found; shipping the unoptimized module" >&2
+    cp {{wasm}} dist/harper-uk.wasm
+  fi
+  (cd dist && sha256sum harper-uk.wasm > harper-uk.wasm.sha256)
+  ls -l dist
